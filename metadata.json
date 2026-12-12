@@ -1,0 +1,6 @@
+{
+  "name": "Bulk Handling",
+  "description": "Multi-user warehouse inventory and FEFO bulk handling app with arrival inbound putaway, outbound picking, live stock, and transaction reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Bulk Handling</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="tab_stock">Stock</string>
+    <string name="tab_inbound">Inbound</string>
+    <string name="tab_outbound">Outbound</string>
+    <string name="tab_uploads">Uploads</string>
+    <string name="tab_reports">Reports</string>
+    <string name="tab_live_stock">Live Stock</string>
+    <string name="tab_users">Users</string>
+    <string name="all_locations">All Locations</string>
+    <string name="search_stock_hint">Search Description, Part No, or WDR…</string>
+    <string name="search_part_hint">Search Description or Part No…</string>
+    <string name="add_new_product">Add New Product</string>
+    <string name="confirm_inbound">Confirm Inbound</string>
+    <string name="confirm_out">Confirm Out</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="save">Save</string>
+</resources>

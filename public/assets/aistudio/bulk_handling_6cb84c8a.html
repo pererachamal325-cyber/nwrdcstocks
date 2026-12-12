@@ -1,0 +1,2473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bulk Handling</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Strictly enforce display: none for inactive tabs, views, and modals */
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.97) translateY(4px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+
+  <!-- ========================================================= -->
+  <!-- 1. LOGIN SCREEN                                           -->
+  <!-- ========================================================= -->
+  <div id="login-screen" class="min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="fixed top-4 right-4">
+      <button type="button" onclick="toggleTheme()" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-500 transition" title="Toggle Theme">
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+      </button>
+    </div>
+
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 space-y-5 animate-pop">
+      <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="boxes" class="w-5 h-5"></i>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight">Bulk Handling</h1>
+      </div>
+
+      <!-- Role Selector (Admin / User) -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+        <button type="button" id="login-role-admin" onclick="selectLoginRole('admin')" class="py-2 rounded-lg text-xs font-extrabold transition">
+          Admin
+        </button>
+        <button type="button" id="login-role-user" onclick="selectLoginRole('user')" class="py-2 rounded-lg text-xs font-extrabold transition">
+          User
+        </button>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3.5">
+        <div>
+          <label id="login-id-label" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Admin ID</label>
+          <input type="text" id="login-username" autocomplete="off" placeholder="Admin ID"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none text-sm font-medium" />
+        </div>
+
+        <div id="login-password-wrapper">
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Password</label>
+          <input type="password" id="login-password" placeholder="Password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none text-sm font-medium" />
+        </div>
+
+        <div id="login-error" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+          Invalid credentials
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+          Login
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. MAIN APPLICATION SHELL                                 -->
+  <!-- ========================================================= -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+
+    <!-- Top Header & Icon Grid Menus -->
+    <header class="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="boxes" class="w-4 h-4"></i>
+          </div>
+          <span class="font-extrabold text-base sm:text-lg tracking-tight">Bulk Handling</span>
+          <span id="header-role-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border">USER</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="header-user-id" class="text-xs font-bold text-slate-500 dark:text-slate-400 hidden sm:inline mr-1"></span>
+
+          <!-- Dark / Light Mode Switch -->
+          <button type="button" onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-500 transition" title="Dark / Light Mode">
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          </button>
+
+          <!-- Reset Data (Admin Password Required) -->
+          <button type="button" onclick="openResetPasswordModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-500 transition" title="Reset Data">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Logout -->
+          <button type="button" onclick="logout()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-rose-500 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- USER 3-CARD ICON GRID MENU (Stock | Inbound | Outbound) -->
+      <nav id="user-nav-tabs" class="hidden border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div class="max-w-5xl mx-auto px-4 py-2.5 grid grid-cols-3 gap-2.5">
+          <button type="button" onclick="switchUserTab('stock')" id="utab-stock" class="py-3 px-2 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="warehouse" class="w-5 h-5"></i>
+            <span>Stock</span>
+          </button>
+          <button type="button" onclick="switchUserTab('inbound')" id="utab-inbound" class="py-3 px-2 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <div class="relative flex items-center justify-center">
+              <i data-lucide="arrow-down-to-line" class="w-5 h-5"></i>
+              <span id="nav-inbound-badge" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">0</span>
+            </div>
+            <span>Inbound</span>
+          </button>
+          <button type="button" onclick="switchUserTab('outbound')" id="utab-outbound" class="py-3 px-2 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="arrow-up-from-line" class="w-5 h-5"></i>
+            <span>Outbound</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- ADMIN 4-CARD ICON GRID MENU (Uploads | Reports | Live Stock | Users) -->
+      <nav id="admin-nav-tabs" class="hidden border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+        <div class="max-w-5xl mx-auto px-4 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button type="button" onclick="switchAdminTab('uploads')" id="atab-uploads" class="py-3 px-2.5 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-5 h-5"></i>
+            <span>Uploads</span>
+          </button>
+          <button type="button" onclick="switchAdminTab('reports')" id="atab-reports" class="py-3 px-2.5 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+            <span>Reports</span>
+          </button>
+          <button type="button" onclick="switchAdminTab('adminstock')" id="atab-adminstock" class="py-3 px-2.5 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+            <span>Live Stock</span>
+          </button>
+          <button type="button" onclick="switchAdminTab('users')" id="atab-users" class="py-3 px-2.5 rounded-2xl border font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition">
+            <i data-lucide="users" class="w-5 h-5"></i>
+            <span>Users</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-5 pb-20">
+
+      <!-- ======================================================= -->
+      <!-- USER 1: STOCK (FEFO)                                    -->
+      <!-- ======================================================= -->
+      <section id="view-user-stock" class="hidden space-y-4 animate-pop">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-extrabold">Stock <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">(FEFO)</span></span>
+            <button type="button" id="btn-user-add-product" onclick="openAddStockModal(selectedStockLocation !== 'ALL' ? selectedStockLocation : '')"
+              class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add New Product</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Location Filter -->
+            <div class="relative">
+              <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="stock-location-input" onfocus="showStockLocDropdown()" oninput="filterStockLocationDropdown()" placeholder="All Locations"
+                class="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm font-semibold" />
+              <button type="button" onclick="resetStockLocationFilter()" id="btn-clear-stock-loc" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+              <div id="stock-loc-dropdown" class="hidden absolute left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg z-20 divide-y divide-slate-100 dark:divide-slate-800"></div>
+            </div>
+
+            <!-- Description / Part No Search -->
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="stock-product-input" oninput="renderLiveStockView()" placeholder="Search Description or Part No..."
+                class="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm font-semibold" />
+              <button type="button" onclick="clearStockProductSearch()" id="btn-clear-stock-prod" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="live-stock-container" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- USER 2: INBOUND                                         -->
+      <!-- ======================================================= -->
+      <section id="view-user-inbound" class="hidden space-y-4 animate-pop">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold">Inbound</span>
+            <span id="inbound-total-badge" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-bold">0 Pending</span>
+          </div>
+
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="inbound-search-input" oninput="renderInboundView()" placeholder="Search Description or Part No..."
+              class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm font-semibold" />
+            <button type="button" id="btn-clear-inbound-search" onclick="clearInboundSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="inbound-products-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- USER 3: OUTBOUND (FEFO)                                   -->
+      <!-- ======================================================= -->
+      <section id="view-user-outbound" class="hidden space-y-4 animate-pop">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold">Outbound <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">(FEFO)</span></span>
+          </div>
+
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="outbound-search-input" oninput="renderOutboundProductSelector()" placeholder="Search Description or Part No..."
+              class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-rose-500 focus:outline-none text-xs sm:text-sm font-semibold" />
+            <button type="button" id="btn-clear-outbound-search" onclick="clearOutboundSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="outbound-container" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- ADMIN 1: UPLOADS                                        -->
+      <!-- ======================================================= -->
+      <section id="view-admin-uploads" class="hidden space-y-4 animate-pop">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Location Master Headerless CSV -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <span class="font-extrabold text-sm">Location Master CSV (Headerless)</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
+              Location
+            </div>
+            <input type="file" id="file-upload-locations" accept=".csv,.txt" onchange="handleLocationFileUpload(event)"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer" />
+            <textarea id="paste-locations-csv" rows="3" placeholder="A-01-01&#10;A-01-02"
+              class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:border-emerald-500 focus:outline-none"></textarea>
+            <button type="button" onclick="processPastedLocationsCSV()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+              Upload Locations
+            </button>
+          </div>
+
+          <!-- Arrival Report Headerless CSV -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <span class="font-extrabold text-sm">Arrival Report CSV (Headerless)</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
+              PartNo, Description, WDR, YYYY-MM-DD, Qty
+            </div>
+            <input type="file" id="file-upload-arrival" accept=".csv,.txt" onchange="handleArrivalFileUpload(event)"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer" />
+            <textarea id="paste-arrival-csv" rows="3" placeholder="P-1001,Product Name,WDR-01,2027-05-01,100"
+              class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:border-indigo-500 focus:outline-none"></textarea>
+            <button type="button" onclick="processPastedArrivalCSV()" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+              Upload Arrival Report
+            </button>
+          </div>
+        </div>
+
+        <!-- Clear Only Arrival Transit Report -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-300 dark:border-amber-800/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <span class="font-extrabold text-sm block">Clear Arrival Transit Report</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Pending Arrival Lines: <strong id="admin-arrival-count-label">0</strong></span>
+          </div>
+          <button type="button" onclick="promptClearArrivalReport()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Clear Arrival</span>
+          </button>
+        </div>
+
+        <!-- Uploaded Locations -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+          <span class="font-bold text-xs text-slate-500 dark:text-slate-400 block mb-2.5">Locations (<span id="admin-loc-count">0</span>)</span>
+          <div id="admin-locations-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- ADMIN 2: REPORTS (INBOUND & OUTBOUND HISTORY)           -->
+      <!-- ======================================================= -->
+      <section id="view-admin-reports" class="hidden space-y-4 animate-pop">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+              <button type="button" onclick="setReportFilter('ALL')" id="rep-filter-ALL" class="px-3 py-1 rounded-lg text-xs font-bold transition">All</button>
+              <button type="button" onclick="setReportFilter('INBOUND')" id="rep-filter-INBOUND" class="px-3 py-1 rounded-lg text-xs font-bold transition">Inbound</button>
+              <button type="button" onclick="setReportFilter('OUTBOUND')" id="rep-filter-OUTBOUND" class="px-3 py-1 rounded-lg text-xs font-bold transition">Outbound</button>
+            </div>
+
+            <input type="text" id="report-search-input" oninput="renderAdminReports()" placeholder="Search Part, Description, WDR, Location, User..."
+              class="w-full sm:w-64 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 uppercase text-[10px]">
+                  <th class="py-2.5 px-3 font-bold">Part No</th>
+                  <th class="py-2.5 px-3 font-bold">Description</th>
+                  <th class="py-2.5 px-3 font-bold">WDR</th>
+                  <th class="py-2.5 px-3 font-bold">Expire</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Qty</th>
+                  <th class="py-2.5 px-3 font-bold">Location</th>
+                  <th class="py-2.5 px-3 font-bold">Type</th>
+                  <th class="py-2.5 px-3 font-bold">User ID</th>
+                  <th class="py-2.5 px-3 font-bold">Timestamp</th>
+                  <th class="py-2.5 px-3 font-bold text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-reports-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- ADMIN 3: LIVE STOCK                                     -->
+      <!-- ======================================================= -->
+      <section id="view-admin-adminstock" class="hidden space-y-4 animate-pop">
+        <!-- Headerless CSV Upload: Location, PartNo, Description, WDR, Expire, Qty -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+            <span class="font-extrabold text-sm">Live Stock CSV (Headerless)</span>
+          </div>
+          <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
+            Location, PartNo, Description, WDR, YYYY-MM-DD, Qty
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
+            <input type="file" id="file-upload-livestock" accept=".csv,.txt" onchange="handleLiveStockFileUpload(event)"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer" />
+            <div class="space-y-2">
+              <textarea id="paste-livestock-csv" rows="2" placeholder="A-01-01,P-1001,Product Name,WDR-01,2027-05-01,100"
+                class="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:border-indigo-500 focus:outline-none"></textarea>
+              <button type="button" onclick="processPastedLiveStockCSV()" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                Upload Live Stock
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between gap-2">
+          <input type="text" id="admin-stock-search" oninput="renderAdminStockTable()" placeholder="Search Live Stock..."
+            class="flex-1 sm:max-w-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 focus:outline-none" />
+          <button type="button" onclick="openAddStockModal('')" class="shrink-0 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+            + Add Stock
+          </button>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 uppercase text-[10px]">
+                  <th class="py-2.5 px-3 font-bold">Location</th>
+                  <th class="py-2.5 px-3 font-bold">Part No</th>
+                  <th class="py-2.5 px-3 font-bold">Description</th>
+                  <th class="py-2.5 px-3 font-bold">WDR</th>
+                  <th class="py-2.5 px-3 font-bold">Expire</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Qty</th>
+                  <th class="py-2.5 px-3 font-bold text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-stock-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- ADMIN 4: USERS & ADMIN PASSWORD                         -->
+      <!-- ======================================================= -->
+      <section id="view-admin-users" class="hidden space-y-4 animate-pop">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <span class="font-extrabold text-sm block">Create User</span>
+            <form onsubmit="handleCreateUser(event)" class="space-y-2.5">
+              <input type="text" id="new-user-fullname" required placeholder="Full Name"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 focus:outline-none" />
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="new-user-username" required placeholder="User ID"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 focus:outline-none" />
+                <input type="text" id="new-user-password" required placeholder="Password"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 focus:outline-none" />
+              </div>
+              <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                Add User
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <span class="font-extrabold text-sm block">Admin Password</span>
+            <form onsubmit="handleChangeAdminPassword(event)" class="space-y-2.5">
+              <input type="password" id="admin-new-pass" required placeholder="New Admin Password"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-amber-500 focus:outline-none" />
+              <input type="password" id="admin-confirm-pass" required placeholder="Confirm Password"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-medium focus:border-amber-500 focus:outline-none" />
+              <button type="submit" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+                Update Password
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+          <span class="font-extrabold text-sm block mb-2">Users</span>
+          <div id="admin-users-list" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: CONFIRMATION POPUP                               -->
+  <!-- ========================================================= -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden animate-pop">
+      <div id="confirm-modal-header" class="px-4 py-3 bg-indigo-600 text-white font-bold text-sm">
+        <span id="confirm-modal-title">Confirm</span>
+      </div>
+      <div class="p-4 space-y-3.5">
+        <p id="confirm-modal-message" class="text-xs text-slate-600 dark:text-slate-300"></p>
+        <div id="confirm-modal-details" class="bg-slate-50 dark:bg-slate-950 rounded-xl p-3 border border-slate-200 dark:border-slate-800 text-xs space-y-1.5"></div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs">
+            Cancel
+          </button>
+          <button type="button" id="confirm-modal-yes-btn" class="py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: ADD / EDIT STOCK MODAL                           -->
+  <!-- ========================================================= -->
+  <div id="stock-entry-modal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden animate-pop">
+      <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <span id="stock-entry-modal-title" class="font-extrabold text-sm">Add New Product</span>
+        <button type="button" onclick="closeStockEntryModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="stock-entry-form" onsubmit="submitStockEntryForm(event)" class="p-4 space-y-3">
+        <input type="hidden" id="entry-edit-id" value="" />
+
+        <div id="quick-pick-wrapper">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">From Arrival / Existing List (Optional)</label>
+          <select id="entry-catalog-picker" onchange="handleCatalogAutoFill()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold focus:outline-none">
+            <option value="">-- Manual Entry or Select Item --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Part No</label>
+            <input type="text" id="entry-part-no" required placeholder="Part No"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold uppercase focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">WDR</label>
+            <input type="text" id="entry-wdr" required placeholder="WDR"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold uppercase focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Description</label>
+          <input type="text" id="entry-desc" required placeholder="Description"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold focus:border-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Expire Date</label>
+            <input type="date" id="entry-expire" required
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Quantity</label>
+            <input type="number" id="entry-qty" min="1" required placeholder="0"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div class="relative">
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Location</label>
+            <input type="text" id="entry-location" autocomplete="off" oninput="filterEntryLocationList()" onfocus="filterEntryLocationList()" required placeholder="Location"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold uppercase focus:border-indigo-500 focus:outline-none" />
+            <div id="entry-loc-suggestions" class="hidden absolute left-0 right-0 mt-1 max-h-32 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 divide-y divide-slate-100 dark:divide-slate-800"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeStockEntryModal()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs">
+            Cancel
+          </button>
+          <button type="submit" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: CREATE ADMIN SETUP POPUP                         -->
+  <!-- ========================================================= -->
+  <div id="create-admin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden animate-pop">
+      <div class="px-4 py-3 bg-amber-600 text-white font-bold text-sm">
+        Create Admin
+      </div>
+      <form id="create-admin-form" onsubmit="handleCreateAdminSetup(event)" class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Admin ID</label>
+          <input type="text" id="setup-admin-id" required autocomplete="off" placeholder="Admin ID"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Name</label>
+          <input type="text" id="setup-admin-name" required autocomplete="off" placeholder="Name"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Password</label>
+          <input type="password" id="setup-admin-password" required placeholder="Password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div id="setup-admin-error" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+          Enter Admin ID, Name, and Password
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition">
+          Save Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: EDIT TRANSACTION REPORT MODAL (ADMIN)              -->
+  <!-- ========================================================= -->
+  <div id="edit-report-modal" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden animate-pop">
+      <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <span class="font-extrabold text-sm">Edit Transaction Record</span>
+        <button type="button" onclick="closeEditReportModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="edit-report-form" onsubmit="submitEditReportForm(event)" class="p-4 space-y-3">
+        <input type="hidden" id="rep-edit-id" value="" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Part No</label>
+            <input type="text" id="rep-edit-part" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold uppercase focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">WDR</label>
+            <input type="text" id="rep-edit-wdr" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold uppercase focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Description</label>
+          <input type="text" id="rep-edit-desc" required
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold focus:border-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Expire Date</label>
+            <input type="date" id="rep-edit-expire" required
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Quantity</label>
+            <input type="number" id="rep-edit-qty" min="1" required
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Location</label>
+            <input type="text" id="rep-edit-loc" required
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold uppercase focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeEditReportModal()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs">
+            Cancel
+          </button>
+          <button type="submit" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 5: RESET DATA PASSWORD GATE                         -->
+  <!-- ========================================================= -->
+  <div id="reset-password-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden animate-pop">
+      <div class="px-4 py-3 bg-rose-600 text-white font-bold text-sm">
+        Reset Data Verification
+      </div>
+      <form id="reset-password-form" onsubmit="handleResetPasswordSubmit(event)" class="p-4 space-y-3">
+        <p id="reset-pin-hint" class="text-xs text-slate-600 dark:text-slate-300">
+          Enter Admin password to clear all data.
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Admin Password</label>
+          <input type="password" id="reset-admin-password-input" required placeholder="Password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-rose-500 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div id="reset-password-error" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+          Incorrect Admin password
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeResetPasswordModal()" class="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs">
+            Cancel
+          </button>
+          <button type="submit" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">
+            Continue
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] max-w-sm flex flex-col gap-1.5"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & THEME (EMPTY BY DEFAULT, NO SAMPLE DATA)
+    // =========================================================================
+    const STORAGE_KEY = 'bulk_handling_state_v3';
+    const THEME_KEY = 'bulk_handling_theme';
+
+    function initTheme() {
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+        document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      } catch (e) {}
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      } catch (e) {}
+      lucide.createIcons();
+    }
+
+    function getDefaultState() {
+      return {
+        adminAccount: null,
+        adminPassword: '1234',
+        users: [],
+        locations: [],
+        arrivalTransit: [],
+        liveStock: [],
+        transactions: []
+      };
+    }
+
+    let appState = loadState();
+    let currentSession = null;
+    let selectedLoginRole = 'admin';
+    let activeUserTab = 'stock';
+    let activeAdminTab = 'uploads';
+    let selectedStockLocation = 'ALL';
+    let expandedInboundPart = null;
+    let selectedInboundBatchId = null;
+    let expandedOutboundPart = null;
+    let selectedOutboundStockId = null;
+    let reportTypeFilter = 'ALL';
+    let pendingConfirmCallback = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return { ...getDefaultState(), ...parsed };
+        }
+      } catch (e) {}
+      const initial = getDefaultState();
+      saveState(initial);
+      return initial;
+    }
+
+    function saveState(stateObj = appState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. AUTHENTICATION & FIRST-TIME ADMIN SETUP
+    // =========================================================================
+    function syncLoginPasswordField() {
+      const passWrapper = document.getElementById('login-password-wrapper');
+      const passInput = document.getElementById('login-password');
+      const needsPassword = selectedLoginRole === 'user' || Boolean(appState.adminAccount);
+
+      passWrapper.classList.toggle('hidden', !needsPassword);
+      passInput.required = needsPassword;
+      if (!needsPassword) {
+        passInput.value = '';
+      }
+    }
+
+    function selectLoginRole(role) {
+      selectedLoginRole = role;
+      const adminBtn = document.getElementById('login-role-admin');
+      const userBtn = document.getElementById('login-role-user');
+      const idLabel = document.getElementById('login-id-label');
+      const idInput = document.getElementById('login-username');
+      const errBox = document.getElementById('login-error');
+
+      if (role === 'admin') {
+        adminBtn.className = 'py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white transition';
+        userBtn.className = 'py-2 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-400 transition';
+        idLabel.textContent = 'Admin ID';
+        idInput.placeholder = 'Admin ID';
+      } else {
+        userBtn.className = 'py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white transition';
+        adminBtn.className = 'py-2 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-400 transition';
+        idLabel.textContent = 'User ID';
+        idInput.placeholder = 'User ID';
+      }
+
+      idInput.value = '';
+      document.getElementById('login-password').value = '';
+      errBox.classList.add('hidden');
+      syncLoginPasswordField();
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('login-username').value.trim();
+      const pass = document.getElementById('login-password').value.trim();
+      const errBox = document.getElementById('login-error');
+
+      if (selectedLoginRole === 'admin') {
+        if (!appState.adminAccount) {
+          errBox.classList.add('hidden');
+          currentSession = {
+            role: 'admin',
+            userId: idVal || 'admin',
+            fullName: idVal || 'Admin'
+          };
+          enterApp();
+          document.getElementById('create-admin-modal').classList.remove('hidden');
+          document.getElementById('setup-admin-id').value = idVal;
+          document.getElementById('setup-admin-name').value = '';
+          document.getElementById('setup-admin-password').value = '';
+          document.getElementById('setup-admin-error').classList.add('hidden');
+          return;
+        }
+
+        if (
+          idVal.toLowerCase() === appState.adminAccount.username.toLowerCase() &&
+          pass === appState.adminAccount.password
+        ) {
+          currentSession = {
+            role: 'admin',
+            userId: appState.adminAccount.username,
+            fullName: appState.adminAccount.fullName || appState.adminAccount.username
+          };
+          errBox.classList.add('hidden');
+          enterApp();
+          return;
+        }
+
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const foundUser = appState.users.find(
+        u => u.username.toLowerCase() === idVal.toLowerCase() && u.password === pass
+      );
+      if (foundUser) {
+        currentSession = { role: 'user', userId: foundUser.username, fullName: foundUser.fullName };
+        errBox.classList.add('hidden');
+        enterApp();
+        return;
+      }
+
+      errBox.classList.remove('hidden');
+    }
+
+    function handleCreateAdminSetup(e) {
+      e.preventDefault();
+      const adminId = document.getElementById('setup-admin-id').value.trim();
+      const adminName = document.getElementById('setup-admin-name').value.trim();
+      const adminPass = document.getElementById('setup-admin-password').value.trim();
+      const errBox = document.getElementById('setup-admin-error');
+
+      if (!adminId || !adminName || !adminPass) {
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      appState.adminAccount = {
+        username: adminId,
+        fullName: adminName,
+        password: adminPass
+      };
+      appState.adminPassword = adminPass;
+      saveState();
+
+      document.getElementById('create-admin-modal').classList.add('hidden');
+      currentSession = { role: 'admin', userId: adminId, fullName: adminName };
+      document.getElementById('header-user-id').textContent = adminId;
+      syncLoginPasswordField();
+      showToast('Admin created');
+    }
+
+    function enterApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const roleBadge = document.getElementById('header-role-badge');
+      document.getElementById('header-user-id').textContent = currentSession.userId;
+
+      if (currentSession.role === 'admin') {
+        roleBadge.textContent = 'ADMIN';
+        roleBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700';
+        document.getElementById('user-nav-tabs').classList.add('hidden');
+        document.getElementById('admin-nav-tabs').classList.remove('hidden');
+        switchAdminTab('uploads');
+      } else {
+        roleBadge.textContent = 'USER';
+        roleBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700';
+        document.getElementById('admin-nav-tabs').classList.add('hidden');
+        document.getElementById('user-nav-tabs').classList.remove('hidden');
+        updateInboundNavBadge();
+        switchUserTab('stock');
+      }
+      lucide.createIcons();
+    }
+
+    function logout() {
+      currentSession = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+      syncLoginPasswordField();
+    }
+
+    // =========================================================================
+    // 3. TAB SWITCHING (STRICT DISPLAY: NONE VIA .hidden)
+    // =========================================================================
+    function hideAllUserViews() {
+      ['stock', 'inbound', 'outbound'].forEach(t => {
+        const view = document.getElementById(`view-user-${t}`);
+        if (view) {
+          view.classList.remove('animate-pop');
+          view.classList.add('hidden');
+        }
+      });
+    }
+
+    function hideAllAdminViews() {
+      ['uploads', 'reports', 'adminstock', 'users'].forEach(t => {
+        const view = document.getElementById(`view-admin-${t}`);
+        if (view) {
+          view.classList.remove('animate-pop');
+          view.classList.add('hidden');
+        }
+      });
+    }
+
+    function switchUserTab(tab) {
+      activeUserTab = tab;
+      hideAllAdminViews();
+      hideAllUserViews();
+
+      ['stock', 'inbound', 'outbound'].forEach(t => {
+        const btn = document.getElementById(`utab-${t}`);
+        const view = document.getElementById(`view-user-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          void view.offsetWidth;
+          view.classList.add('animate-pop');
+          btn.className = 'py-3 px-2 rounded-2xl border border-indigo-600 bg-indigo-600 text-white font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 shadow-xs transition';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'py-3 px-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-indigo-600 font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition';
+        }
+      });
+
+      updateInboundNavBadge();
+      if (tab === 'stock') renderLiveStockView();
+      if (tab === 'inbound') renderInboundView();
+      if (tab === 'outbound') renderOutboundProductSelector();
+      lucide.createIcons();
+    }
+
+    function switchAdminTab(tab) {
+      activeAdminTab = tab;
+      hideAllUserViews();
+      hideAllAdminViews();
+
+      ['uploads', 'reports', 'adminstock', 'users'].forEach(t => {
+        const btn = document.getElementById(`atab-${t}`);
+        const view = document.getElementById(`view-admin-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          void view.offsetWidth;
+          view.classList.add('animate-pop');
+          btn.className = 'py-3 px-2.5 rounded-2xl border border-indigo-600 bg-indigo-600 text-white font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 shadow-xs transition';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'py-3 px-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-indigo-600 font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition';
+        }
+      });
+
+      if (tab === 'uploads') renderAdminUploadsView();
+      if (tab === 'reports') renderAdminReports();
+      if (tab === 'adminstock') renderAdminStockTable();
+      if (tab === 'users') renderAdminUsersView();
+      lucide.createIcons();
+    }
+
+    function updateInboundNavBadge() {
+      const badge = document.getElementById('nav-inbound-badge');
+      if (badge) badge.textContent = appState.arrivalTransit.length;
+    }
+
+    // =========================================================================
+    // 4. USER 1: STOCK (FEFO + ADD NEW PRODUCT WHEN LOCATION SELECTED)
+    // =========================================================================
+    function syncUserAddProductButton() {
+      const btn = document.getElementById('btn-user-add-product');
+      if (!btn) return;
+      const locInputVal = document.getElementById('stock-location-input').value.trim();
+      const hasLocationSelected = selectedStockLocation !== 'ALL' || locInputVal !== '';
+      btn.classList.toggle('hidden', !hasLocationSelected);
+    }
+
+    function showStockLocDropdown() {
+      filterStockLocationDropdown();
+      document.getElementById('stock-loc-dropdown').classList.remove('hidden');
+    }
+
+    function filterStockLocationDropdown() {
+      const rawVal = document.getElementById('stock-location-input').value.trim().toUpperCase();
+      const dropdown = document.getElementById('stock-loc-dropdown');
+      const clearBtn = document.getElementById('btn-clear-stock-loc');
+
+      if (rawVal === '') {
+        selectedStockLocation = 'ALL';
+      } else {
+        selectedStockLocation = rawVal;
+      }
+      syncUserAddProductButton();
+      clearBtn.classList.toggle('hidden', rawVal === '' && selectedStockLocation === 'ALL');
+
+      const matches = appState.locations.filter(loc => loc.toUpperCase().includes(rawVal));
+      let html = `
+        <button type="button" onclick="selectStockLocation('ALL')" class="w-full text-left px-3.5 py-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800">
+          All Locations
+        </button>
+      `;
+
+      matches.forEach(loc => {
+        html += `
+          <button type="button" onclick="selectStockLocation('${escapeHtml(loc)}')" class="w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+            ${escapeHtml(loc)}
+          </button>
+        `;
+      });
+
+      dropdown.innerHTML = html;
+      dropdown.classList.remove('hidden');
+      renderLiveStockView();
+    }
+
+    function selectStockLocation(loc) {
+      selectedStockLocation = loc;
+      const input = document.getElementById('stock-location-input');
+      const clearBtn = document.getElementById('btn-clear-stock-loc');
+      if (loc === 'ALL') {
+        input.value = '';
+        clearBtn.classList.add('hidden');
+      } else {
+        input.value = loc;
+        clearBtn.classList.remove('hidden');
+      }
+      syncUserAddProductButton();
+      document.getElementById('stock-loc-dropdown').classList.add('hidden');
+      renderLiveStockView();
+    }
+
+    function resetStockLocationFilter() {
+      selectStockLocation('ALL');
+    }
+
+    function clearStockProductSearch() {
+      document.getElementById('stock-product-input').value = '';
+      renderLiveStockView();
+    }
+
+    document.addEventListener('click', (e) => {
+      const locInput = document.getElementById('stock-location-input');
+      const locDrop = document.getElementById('stock-loc-dropdown');
+      if (locInput && locDrop && !locInput.contains(e.target) && !locDrop.contains(e.target)) {
+        locDrop.classList.add('hidden');
+      }
+      const entryLocInput = document.getElementById('entry-location');
+      const entryLocDrop = document.getElementById('entry-loc-suggestions');
+      if (entryLocInput && entryLocDrop && !entryLocInput.contains(e.target) && !entryLocDrop.contains(e.target)) {
+        entryLocDrop.classList.add('hidden');
+      }
+      const inbLocInput = document.getElementById('inb-to-location');
+      const inbLocDrop = document.getElementById('inb-loc-dropdown');
+      if (inbLocInput && inbLocDrop && !inbLocInput.contains(e.target) && !inbLocDrop.contains(e.target)) {
+        inbLocDrop.classList.add('hidden');
+      }
+    });
+
+    function renderLiveStockView() {
+      syncUserAddProductButton();
+      const prodQuery = document.getElementById('stock-product-input').value.trim().toLowerCase();
+      document.getElementById('btn-clear-stock-prod').classList.toggle('hidden', prodQuery === '');
+      const container = document.getElementById('live-stock-container');
+
+      const filtered = appState.liveStock.filter(item => {
+        const matchLoc = selectedStockLocation === 'ALL' || item.location.toUpperCase() === selectedStockLocation.toUpperCase();
+        const matchProd = prodQuery === '' ||
+          item.description.toLowerCase().includes(prodQuery) ||
+          item.partNumber.toLowerCase().includes(prodQuery) ||
+          item.wdr.toLowerCase().includes(prodQuery);
+        return matchLoc && matchProd;
+      });
+
+      // Strictly FEFO (First Expired, First Out)
+      filtered.sort((a, b) => new Date(a.expireDate) - new Date(b.expireDate));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center space-y-2.5">
+            <p class="text-xs font-semibold text-slate-500">No stock items found</p>
+            ${selectedStockLocation !== 'ALL' ? `
+              <button type="button" onclick="openAddStockModal('${escapeHtml(selectedStockLocation)}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                + Add New Product to ${escapeHtml(selectedStockLocation)}
+              </button>
+            ` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((item, idx) => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border ${idx === 0 ? 'border-emerald-500 dark:border-emerald-500/80' : 'border-slate-200 dark:border-slate-800'} p-3.5 flex items-center justify-between gap-3 shadow-xs">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold">${escapeHtml(item.location)}</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">${escapeHtml(item.partNumber)}</span>
+              ${idx === 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 text-[10px] font-bold">FEFO #1</span>` : ''}
+            </div>
+            <div class="font-bold text-sm">${escapeHtml(item.description)}</div>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <span>WDR: <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(item.wdr)}</strong></span>
+              <span>Expire: <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(item.expireDate)}</strong></span>
+            </div>
+          </div>
+
+          <div class="text-right shrink-0">
+            <span class="block text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${item.quantity}</span>
+            <span class="block text-[10px] font-bold text-slate-400 uppercase">Qty</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getUniqueProductsFromStock() {
+      const map = new Map();
+      appState.liveStock.forEach(s => {
+        if (!map.has(s.partNumber)) {
+          map.set(s.partNumber, { partNumber: s.partNumber, description: s.description, totalQty: 0 });
+        }
+        map.get(s.partNumber).totalQty += Number(s.quantity);
+      });
+      return Array.from(map.values());
+    }
+
+    // =========================================================================
+    // 5. ADD / EDIT STOCK MODAL (WITH CONFIRMATION POPUP)
+    // =========================================================================
+    function openAddStockModal(presetLocation = '') {
+      document.getElementById('entry-edit-id').value = '';
+      document.getElementById('stock-entry-modal-title').textContent = 'Add New Product';
+      document.getElementById('quick-pick-wrapper').classList.remove('hidden');
+
+      document.getElementById('entry-part-no').value = '';
+      document.getElementById('entry-desc').value = '';
+      document.getElementById('entry-wdr').value = '';
+      document.getElementById('entry-expire').value = '';
+      document.getElementById('entry-qty').value = '';
+      document.getElementById('entry-location').value = presetLocation || (selectedStockLocation !== 'ALL' ? selectedStockLocation : '');
+
+      const picker = document.getElementById('entry-catalog-picker');
+      const combined = [...appState.arrivalTransit, ...appState.liveStock];
+      const seen = new Set();
+      let opts = `<option value="">-- Manual Entry or Select Item --</option>`;
+      combined.forEach(item => {
+        const key = `${item.partNumber}|${item.wdr}|${item.expireDate}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          opts += `<option value="${escapeHtml(JSON.stringify({
+            partNumber: item.partNumber,
+            description: item.description,
+            wdr: item.wdr,
+            expireDate: item.expireDate
+          }))}">${escapeHtml(item.partNumber)} — ${escapeHtml(item.description)} (${escapeHtml(item.wdr)})</option>`;
+        }
+      });
+      picker.innerHTML = opts;
+
+      document.getElementById('stock-entry-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function handleCatalogAutoFill() {
+      const val = document.getElementById('entry-catalog-picker').value;
+      if (!val) return;
+      try {
+        const item = JSON.parse(val);
+        document.getElementById('entry-part-no').value = item.partNumber || '';
+        document.getElementById('entry-desc').value = item.description || '';
+        document.getElementById('entry-wdr').value = item.wdr || '';
+        document.getElementById('entry-expire').value = item.expireDate || '';
+      } catch (e) {}
+    }
+
+    function filterEntryLocationList() {
+      const input = document.getElementById('entry-location');
+      const box = document.getElementById('entry-loc-suggestions');
+      const q = input.value.trim().toUpperCase();
+      const matches = appState.locations.filter(l => l.toUpperCase().includes(q));
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.innerHTML = matches.map(loc => `
+        <button type="button" onclick="pickEntryLocation('${escapeHtml(loc)}')" class="w-full text-left px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
+          ${escapeHtml(loc)}
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function pickEntryLocation(loc) {
+      document.getElementById('entry-location').value = loc;
+      document.getElementById('entry-loc-suggestions').classList.add('hidden');
+    }
+
+    function closeStockEntryModal() {
+      document.getElementById('stock-entry-modal').classList.add('hidden');
+      document.getElementById('entry-loc-suggestions').classList.add('hidden');
+    }
+
+    function submitStockEntryForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('entry-edit-id').value;
+      const partNumber = document.getElementById('entry-part-no').value.trim().toUpperCase();
+      const description = document.getElementById('entry-desc').value.trim();
+      const wdr = document.getElementById('entry-wdr').value.trim().toUpperCase();
+      const expireDate = document.getElementById('entry-expire').value;
+      const quantity = parseInt(document.getElementById('entry-qty').value, 10);
+      const location = document.getElementById('entry-location').value.trim().toUpperCase();
+
+      if (!partNumber || !description || !wdr || !expireDate || !quantity || quantity <= 0 || !location) return;
+
+      const isEdit = Boolean(editId);
+      openConfirmModal({
+        title: isEdit ? 'Confirm Stock Edit' : 'Confirm Add New Product',
+        headerColor: 'bg-indigo-600',
+        message: isEdit ? 'Save changes to this Live Stock item?' : 'Add this product to Live Stock?',
+        details: [
+          ['Location', location],
+          ['Part No', partNumber],
+          ['Description', description],
+          ['WDR', wdr],
+          ['Expire Date', expireDate],
+          ['Quantity', quantity],
+          ['User ID', currentSession.userId]
+        ],
+        onConfirm: () => {
+          if (!appState.locations.includes(location)) {
+            appState.locations.push(location);
+            appState.locations.sort();
+          }
+
+          if (isEdit) {
+            const idx = appState.liveStock.findIndex(s => s.id === editId);
+            if (idx !== -1) {
+              appState.liveStock[idx] = { id: editId, partNumber, description, wdr, expireDate, quantity, location };
+            }
+            showToast('Live Stock updated');
+          } else {
+            addOrMergeLiveStock({ partNumber, description, wdr, expireDate, quantity, location });
+            logTransaction({ partNumber, description, wdr, expireDate, quantity, location, type: 'INBOUND', userId: currentSession.userId });
+            showToast(`Added ${quantity} to ${location}`);
+          }
+
+          saveState();
+          closeStockEntryModal();
+          if (currentSession.role === 'admin' && activeAdminTab === 'adminstock') {
+            renderAdminStockTable();
+          } else {
+            renderLiveStockView();
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. USER 2: INBOUND
+    // =========================================================================
+    function clearInboundSearch() {
+      document.getElementById('inbound-search-input').value = '';
+      renderInboundView();
+    }
+
+    function renderInboundView() {
+      const searchQ = document.getElementById('inbound-search-input').value.trim().toLowerCase();
+      document.getElementById('btn-clear-inbound-search').classList.toggle('hidden', searchQ === '');
+
+      const totalPendingUnits = appState.arrivalTransit.reduce((sum, item) => sum + Number(item.quantity), 0);
+      document.getElementById('inbound-total-badge').textContent = `${totalPendingUnits} Pending`;
+      updateInboundNavBadge();
+
+      const listContainer = document.getElementById('inbound-products-list');
+
+      if (appState.arrivalTransit.length === 0) {
+        listContainer.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs font-semibold text-slate-400">
+            No pending arrival items
+          </div>
+        `;
+        return;
+      }
+
+      const grouped = new Map();
+      appState.arrivalTransit.forEach(item => {
+        if (!grouped.has(item.partNumber)) {
+          grouped.set(item.partNumber, { partNumber: item.partNumber, description: item.description, totalQty: 0, batches: [] });
+        }
+        const g = grouped.get(item.partNumber);
+        g.totalQty += Number(item.quantity);
+        g.batches.push(item);
+      });
+
+      let products = Array.from(grouped.values());
+      if (searchQ !== '') {
+        products = products.filter(p => p.description.toLowerCase().includes(searchQ) || p.partNumber.toLowerCase().includes(searchQ));
+      }
+
+      if (products.length === 0) {
+        listContainer.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center text-xs font-semibold text-slate-400">
+            No matching arrival items
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = products.map(prod => {
+        const isExpanded = expandedInboundPart === prod.partNumber;
+        const activeBatch = isExpanded ? (prod.batches.find(b => b.id === selectedInboundBatchId) || prod.batches[0]) : null;
+        if (isExpanded && activeBatch && selectedInboundBatchId !== activeBatch.id) selectedInboundBatchId = activeBatch.id;
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border ${isExpanded ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-800'} overflow-hidden shadow-xs">
+            <button type="button" onclick="toggleInboundProduct('${escapeHtml(prod.partNumber)}')" class="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">${escapeHtml(prod.partNumber)}</span>
+                  <span class="text-[11px] text-slate-400">${prod.batches.length} batch${prod.batches.length > 1 ? 'es' : ''}</span>
+                </div>
+                <div class="font-bold text-sm">${escapeHtml(prod.description)}</div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-base font-extrabold text-indigo-600 dark:text-indigo-400">${prod.totalQty}</span>
+                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-400"></i>
+              </div>
+            </button>
+
+            ${isExpanded && activeBatch ? `
+              <div class="p-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 space-y-3 animate-pop">
+                <div class="flex flex-wrap gap-2">
+                  ${prod.batches.map(b => {
+                    const isSelected = b.id === activeBatch.id;
+                    return `
+                      <button type="button" onclick="selectInboundBatch('${escapeHtml(b.id)}')"
+                        class="px-3 py-2 rounded-xl border text-left transition ${isSelected
+                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">
+                        <div class="text-xs font-bold">${escapeHtml(b.wdr)}</div>
+                        <div class="text-[10px] ${isSelected ? 'text-indigo-100' : 'text-slate-400'}">${escapeHtml(b.expireDate)} • Qty: ${b.quantity}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-500 mb-1">WDR</label>
+                      <input type="text" id="inb-edit-wdr" value="${escapeHtml(activeBatch.wdr)}"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold uppercase focus:border-indigo-500 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-500 mb-1">Expire Date</label>
+                      <input type="date" id="inb-edit-expire" value="${escapeHtml(activeBatch.expireDate)}"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-bold focus:border-indigo-500 focus:outline-none" />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-500 mb-1">Quantity (Max ${activeBatch.quantity})</label>
+                      <input type="number" id="inb-putaway-qty" min="1" max="${activeBatch.quantity}" value="${activeBatch.quantity}"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold focus:border-indigo-500 focus:outline-none" />
+                    </div>
+
+                    <div class="relative">
+                      <label class="block text-[11px] font-semibold text-slate-500 mb-1">Location</label>
+                      <input type="text" id="inb-to-location" autocomplete="off" oninput="filterInboundLocations()" onfocus="filterInboundLocations()" placeholder="Select Location..."
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold uppercase focus:border-emerald-500 focus:outline-none" />
+                      <div id="inb-loc-dropdown" class="hidden absolute left-0 right-0 mt-1 max-h-36 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 divide-y divide-slate-100 dark:divide-slate-800"></div>
+                    </div>
+                  </div>
+
+                  <button type="button" onclick="promptInboundAdd('${escapeHtml(activeBatch.id)}')"
+                    class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                    Confirm Inbound
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleInboundProduct(partNumber) {
+      if (expandedInboundPart === partNumber) {
+        expandedInboundPart = null;
+        selectedInboundBatchId = null;
+      } else {
+        expandedInboundPart = partNumber;
+        const firstBatch = appState.arrivalTransit.find(b => b.partNumber === partNumber);
+        selectedInboundBatchId = firstBatch ? firstBatch.id : null;
+      }
+      renderInboundView();
+    }
+
+    function selectInboundBatch(batchId) {
+      selectedInboundBatchId = batchId;
+      renderInboundView();
+    }
+
+    function filterInboundLocations() {
+      const input = document.getElementById('inb-to-location');
+      const dropdown = document.getElementById('inb-loc-dropdown');
+      if (!input || !dropdown) return;
+
+      const query = input.value.trim().toUpperCase();
+      const matches = appState.locations.filter(loc => loc.toUpperCase().includes(query));
+
+      if (matches.length === 0) {
+        dropdown.classList.add('hidden');
+        return;
+      }
+      dropdown.innerHTML = matches.map(loc => `
+        <button type="button" onclick="pickInboundLocation('${escapeHtml(loc)}')" class="w-full text-left px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
+          ${escapeHtml(loc)}
+        </button>
+      `).join('');
+      dropdown.classList.remove('hidden');
+    }
+
+    function pickInboundLocation(loc) {
+      const input = document.getElementById('inb-to-location');
+      const dropdown = document.getElementById('inb-loc-dropdown');
+      if (input) input.value = loc;
+      if (dropdown) dropdown.classList.add('hidden');
+    }
+
+    function promptInboundAdd(batchId) {
+      const batch = appState.arrivalTransit.find(b => b.id === batchId);
+      if (!batch) return;
+
+      const editedWdr = document.getElementById('inb-edit-wdr').value.trim().toUpperCase();
+      const editedExpire = document.getElementById('inb-edit-expire').value;
+      const qty = parseInt(document.getElementById('inb-putaway-qty').value, 10);
+      const toLocation = document.getElementById('inb-to-location').value.trim().toUpperCase();
+
+      if (!editedWdr || !editedExpire || !qty || qty <= 0 || qty > batch.quantity || !toLocation) {
+        showToast('Enter valid WDR, Expire, Quantity, and Location', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Inbound',
+        headerColor: 'bg-emerald-600',
+        message: 'Move quantity from Arrival to Live Stock?',
+        details: [
+          ['Part No', batch.partNumber],
+          ['Description', batch.description],
+          ['WDR', editedWdr],
+          ['Expire Date', editedExpire],
+          ['Quantity', qty],
+          ['Location', toLocation],
+          ['User ID', currentSession.userId]
+        ],
+        onConfirm: () => {
+          batch.quantity -= qty;
+          if (batch.quantity <= 0) {
+            appState.arrivalTransit = appState.arrivalTransit.filter(b => b.id !== batch.id);
+            selectedInboundBatchId = null;
+          }
+
+          addOrMergeLiveStock({
+            partNumber: batch.partNumber,
+            description: batch.description,
+            wdr: editedWdr,
+            expireDate: editedExpire,
+            quantity: qty,
+            location: toLocation
+          });
+
+          logTransaction({
+            partNumber: batch.partNumber,
+            description: batch.description,
+            wdr: editedWdr,
+            expireDate: editedExpire,
+            quantity: qty,
+            location: toLocation,
+            type: 'INBOUND',
+            userId: currentSession.userId
+          });
+
+          saveState();
+          renderInboundView();
+          showToast(`Inbound ${qty} -> ${toLocation}`);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. USER 3: OUTBOUND (FEFO)
+    // =========================================================================
+    function clearOutboundSearch() {
+      document.getElementById('outbound-search-input').value = '';
+      renderOutboundProductSelector();
+    }
+
+    function renderOutboundProductSelector() {
+      const searchQ = document.getElementById('outbound-search-input').value.trim().toLowerCase();
+      document.getElementById('btn-clear-outbound-search').classList.toggle('hidden', searchQ === '');
+
+      const container = document.getElementById('outbound-container');
+      let uniqueProds = getUniqueProductsFromStock();
+
+      if (searchQ !== '') {
+        uniqueProds = uniqueProds.filter(p => p.description.toLowerCase().includes(searchQ) || p.partNumber.toLowerCase().includes(searchQ));
+      }
+
+      if (uniqueProds.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs font-semibold text-slate-400">
+            No stock items available for outbound
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = uniqueProds.map(prod => {
+        const isExpanded = expandedOutboundPart === prod.partNumber;
+        const fefoBatches = appState.liveStock
+          .filter(s => s.partNumber === prod.partNumber && s.quantity > 0)
+          .sort((a, b) => new Date(a.expireDate) - new Date(b.expireDate));
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border ${isExpanded ? 'border-rose-500' : 'border-slate-200 dark:border-slate-800'} overflow-hidden shadow-xs">
+            <button type="button" onclick="toggleOutboundProduct('${escapeHtml(prod.partNumber)}')" class="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold">${escapeHtml(prod.partNumber)}</span>
+                  <span class="text-[11px] text-slate-400">${fefoBatches.length} batch${fefoBatches.length > 1 ? 'es' : ''}</span>
+                </div>
+                <div class="font-bold text-sm">${escapeHtml(prod.description)}</div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-base font-extrabold">${prod.totalQty}</span>
+                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-400"></i>
+              </div>
+            </button>
+
+            ${isExpanded ? `
+              <div class="p-3.5 bg-slate-50/70 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 space-y-2 animate-pop">
+                ${fefoBatches.map((item, idx) => {
+                  const isPicked = selectedOutboundStockId === item.id;
+                  return `
+                    <div class="rounded-xl bg-white dark:bg-slate-900 border ${isPicked ? 'border-rose-500' : (idx === 0 ? 'border-amber-400 dark:border-amber-600' : 'border-slate-200 dark:border-slate-800')} overflow-hidden">
+                      <button type="button" onclick="selectOutboundStockBubble('${escapeHtml(item.id)}')" class="w-full text-left p-3 flex items-center justify-between gap-2">
+                        <div class="space-y-0.5">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-slate-700 text-white text-[11px] font-bold">${escapeHtml(item.location)}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">${escapeHtml(item.wdr)}</span>
+                            ${idx === 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">FEFO #1</span>` : ''}
+                          </div>
+                          <div class="text-xs text-slate-500 dark:text-slate-400">Expire: <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(item.expireDate)}</strong></div>
+                        </div>
+                        <span class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">${item.quantity}</span>
+                      </button>
+
+                      ${isPicked ? `
+                        <div class="px-3 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 animate-pop">
+                          <input type="number" id="outb-qty-input" min="1" max="${item.quantity}" placeholder="Out Qty (Max ${item.quantity})"
+                            class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-extrabold focus:border-rose-500 focus:outline-none" />
+                          <button type="button" onclick="promptOutboundConfirm('${escapeHtml(item.id)}')"
+                            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition">
+                            Confirm Out
+                          </button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleOutboundProduct(partNumber) {
+      if (expandedOutboundPart === partNumber) {
+        expandedOutboundPart = null;
+        selectedOutboundStockId = null;
+      } else {
+        expandedOutboundPart = partNumber;
+        const firstFifo = appState.liveStock
+          .filter(s => s.partNumber === partNumber && s.quantity > 0)
+          .sort((a, b) => new Date(a.expireDate) - new Date(b.expireDate))[0];
+        selectedOutboundStockId = firstFifo ? firstFifo.id : null;
+      }
+      renderOutboundProductSelector();
+    }
+
+    function selectOutboundStockBubble(stockId) {
+      selectedOutboundStockId = selectedOutboundStockId === stockId ? null : stockId;
+      renderOutboundProductSelector();
+    }
+
+    function promptOutboundConfirm(stockId) {
+      const stockItem = appState.liveStock.find(s => s.id === stockId);
+      if (!stockItem) return;
+
+      const qtyInput = document.getElementById('outb-qty-input');
+      const qty = parseInt(qtyInput ? qtyInput.value : '0', 10);
+
+      if (!qty || qty <= 0 || qty > stockItem.quantity) {
+        showToast('Enter valid outgoing quantity', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Outbound',
+        headerColor: 'bg-rose-600',
+        message: 'Deduct quantity from Live Stock?',
+        details: [
+          ['Location', stockItem.location],
+          ['Part No', stockItem.partNumber],
+          ['Description', stockItem.description],
+          ['WDR', stockItem.wdr],
+          ['Expire Date', stockItem.expireDate],
+          ['Out Qty', qty],
+          ['User ID', currentSession.userId]
+        ],
+        onConfirm: () => {
+          stockItem.quantity -= qty;
+          if (stockItem.quantity <= 0) {
+            appState.liveStock = appState.liveStock.filter(s => s.id !== stockItem.id);
+            selectedOutboundStockId = null;
+          }
+
+          logTransaction({
+            partNumber: stockItem.partNumber,
+            description: stockItem.description,
+            wdr: stockItem.wdr,
+            expireDate: stockItem.expireDate,
+            quantity: qty,
+            location: stockItem.location,
+            type: 'OUTBOUND',
+            userId: currentSession.userId
+          });
+
+          saveState();
+          renderOutboundProductSelector();
+          showToast(`Outbound ${qty} from ${stockItem.location}`);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. ADMIN PORTAL (UPLOADS, REPORTS EDIT/REMOVE, LIVE STOCK, USERS, RESET)
+    // =========================================================================
+    function renderAdminUploadsView() {
+      document.getElementById('admin-arrival-count-label').textContent = appState.arrivalTransit.length;
+      document.getElementById('admin-loc-count').textContent = appState.locations.length;
+      document.getElementById('admin-locations-pills').innerHTML = appState.locations.map(loc => `
+        <span class="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold">${escapeHtml(loc)}</span>
+      `).join('');
+    }
+
+    function handleArrivalFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        parseAndImportArrivalCSV(ev.target.result);
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function processPastedArrivalCSV() {
+      const text = document.getElementById('paste-arrival-csv').value;
+      if (!text.trim()) return;
+      parseAndImportArrivalCSV(text);
+    }
+
+    function parseAndImportArrivalCSV(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedItems = [];
+
+      lines.forEach((line, idx) => {
+        const cols = line.split(',').map(c => c.trim());
+        if (cols.length >= 5) {
+          const [partNumber, description, wdr, expireDate, qtyStr] = cols;
+          const quantity = parseInt(qtyStr, 10);
+          if (partNumber && description && wdr && expireDate && !isNaN(quantity) && quantity > 0) {
+            parsedItems.push({
+              id: `arr-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+              partNumber: partNumber.toUpperCase(),
+              description,
+              wdr: wdr.toUpperCase(),
+              expireDate,
+              quantity
+            });
+          }
+        }
+      });
+
+      if (parsedItems.length === 0) {
+        showToast('Invalid Arrival CSV format', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Arrival Upload',
+        headerColor: 'bg-indigo-600',
+        message: 'Add these lines to Arrival Report?',
+        details: [
+          ['Lines', parsedItems.length],
+          ['Total Qty', parsedItems.reduce((a, b) => a + b.quantity, 0)]
+        ],
+        onConfirm: () => {
+          appState.arrivalTransit.push(...parsedItems);
+          document.getElementById('paste-arrival-csv').value = '';
+          saveState();
+          renderAdminUploadsView();
+          showToast(`Uploaded ${parsedItems.length} arrival lines`);
+        }
+      });
+    }
+
+    function handleLocationFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        parseAndImportLocations(ev.target.result);
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function processPastedLocationsCSV() {
+      const text = document.getElementById('paste-locations-csv').value;
+      if (!text.trim()) return;
+      parseAndImportLocations(text);
+    }
+
+    function parseAndImportLocations(rawText) {
+      const lines = rawText.split(/[\r\n,]+/).map(l => l.trim().toUpperCase()).filter(Boolean);
+      const uniqueNew = Array.from(new Set(lines)).filter(loc => !appState.locations.includes(loc));
+
+      if (uniqueNew.length === 0) {
+        showToast('No new locations found', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Location Upload',
+        headerColor: 'bg-emerald-600',
+        message: 'Add these locations to Location Master?',
+        details: [
+          ['New Locations', uniqueNew.length]
+        ],
+        onConfirm: () => {
+          appState.locations.push(...uniqueNew);
+          appState.locations.sort();
+          document.getElementById('paste-locations-csv').value = '';
+          saveState();
+          renderAdminUploadsView();
+          showToast(`Added ${uniqueNew.length} locations`);
+        }
+      });
+    }
+
+    function promptClearArrivalReport() {
+      openConfirmModal({
+        title: 'Clear Arrival Report',
+        headerColor: 'bg-amber-600',
+        message: 'Clear pending Arrival transit list only? Live Stock and Reports will be kept.',
+        details: [['Pending Arrival Lines', appState.arrivalTransit.length]],
+        onConfirm: () => {
+          appState.arrivalTransit = [];
+          expandedInboundPart = null;
+          selectedInboundBatchId = null;
+          saveState();
+          renderAdminUploadsView();
+          showToast('Arrival transit cleared');
+        }
+      });
+    }
+
+    // Reports & Admin Edit/Remove with Safe Live Stock Adjustment
+    function setReportFilter(type) {
+      reportTypeFilter = type;
+      ['ALL', 'INBOUND', 'OUTBOUND'].forEach(t => {
+        const btn = document.getElementById(`rep-filter-${t}`);
+        btn.className = t === type
+          ? 'px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition'
+          : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 transition';
+      });
+      renderAdminReports();
+    }
+
+    function getFilteredTransactions() {
+      const q = document.getElementById('report-search-input').value.trim().toLowerCase();
+      return appState.transactions.filter(tx => {
+        const matchType = reportTypeFilter === 'ALL' || tx.type === reportTypeFilter;
+        const matchSearch = q === '' ||
+          tx.partNumber.toLowerCase().includes(q) ||
+          tx.description.toLowerCase().includes(q) ||
+          tx.wdr.toLowerCase().includes(q) ||
+          tx.location.toLowerCase().includes(q) ||
+          tx.userId.toLowerCase().includes(q);
+        return matchType && matchSearch;
+      });
+    }
+
+    function renderAdminReports() {
+      const list = getFilteredTransactions();
+      const tbody = document.getElementById('admin-reports-tbody');
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">No transaction records</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(tx => `
+        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+          <td class="py-2.5 px-3 font-bold">${escapeHtml(tx.partNumber)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(tx.description)}</td>
+          <td class="py-2.5 px-3 font-semibold">${escapeHtml(tx.wdr)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(tx.expireDate)}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold">${tx.quantity}</td>
+          <td class="py-2.5 px-3 font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(tx.location)}</td>
+          <td class="py-2.5 px-3">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${tx.type === 'INBOUND' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}">
+              ${escapeHtml(tx.type)}
+            </span>
+          </td>
+          <td class="py-2.5 px-3 font-bold">${escapeHtml(tx.userId)}</td>
+          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${escapeHtml(tx.timestamp)}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button type="button" onclick="openEditReportModal('${escapeHtml(tx.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold mr-1">Edit</button>
+            <button type="button" onclick="promptRemoveReportRecord('${escapeHtml(tx.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold">Remove</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openEditReportModal(txId) {
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx) return;
+
+      document.getElementById('rep-edit-id').value = tx.id;
+      document.getElementById('rep-edit-part').value = tx.partNumber;
+      document.getElementById('rep-edit-wdr').value = tx.wdr;
+      document.getElementById('rep-edit-desc').value = tx.description;
+      document.getElementById('rep-edit-expire').value = tx.expireDate;
+      document.getElementById('rep-edit-qty').value = tx.quantity;
+      document.getElementById('rep-edit-loc').value = tx.location;
+
+      document.getElementById('edit-report-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeEditReportModal() {
+      document.getElementById('edit-report-modal').classList.add('hidden');
+    }
+
+    function applyStockAdjustmentForTransaction(tx, newPart, newWdr, newExpire, newLoc, newQty, isRemoval) {
+      const oldQty = Number(tx.quantity);
+      const oldSign = tx.type === 'INBOUND' ? 1 : -1;
+      const newSign = isRemoval ? 0 : (tx.type === 'INBOUND' ? 1 : -1);
+      const effectiveNewQty = isRemoval ? 0 : Number(newQty);
+
+      const sameBucket =
+        tx.partNumber.toUpperCase() === newPart.toUpperCase() &&
+        tx.wdr.toUpperCase() === newWdr.toUpperCase() &&
+        tx.expireDate === newExpire &&
+        tx.location.toUpperCase() === newLoc.toUpperCase();
+
+      if (sameBucket && !isRemoval) {
+        const netDelta = (newSign * effectiveNewQty) - (oldSign * oldQty);
+        if (netDelta !== 0) {
+          const target = appState.liveStock.find(s =>
+            s.partNumber.toUpperCase() === newPart.toUpperCase() &&
+            s.wdr.toUpperCase() === newWdr.toUpperCase() &&
+            s.expireDate === newExpire &&
+            s.location.toUpperCase() === newLoc.toUpperCase()
+          );
+          if (netDelta > 0) {
+            addOrMergeLiveStock({
+              partNumber: newPart,
+              description: tx.description,
+              wdr: newWdr,
+              expireDate: newExpire,
+              quantity: netDelta,
+              location: newLoc
+            });
+          } else if (target) {
+            target.quantity = Math.max(0, target.quantity + netDelta);
+            if (target.quantity === 0) {
+              appState.liveStock = appState.liveStock.filter(s => s.id !== target.id);
+            }
+          }
+        }
+        return;
+      }
+
+      // Reverse old transaction impact
+      const reverseQty = oldSign * oldQty;
+      if (reverseQty > 0) {
+        const oldTarget = appState.liveStock.find(s =>
+          s.partNumber.toUpperCase() === tx.partNumber.toUpperCase() &&
+          s.wdr.toUpperCase() === tx.wdr.toUpperCase() &&
+          s.expireDate === tx.expireDate &&
+          s.location.toUpperCase() === tx.location.toUpperCase()
+        );
+        if (oldTarget) {
+          oldTarget.quantity = Math.max(0, oldTarget.quantity - reverseQty);
+          if (oldTarget.quantity === 0) {
+            appState.liveStock = appState.liveStock.filter(s => s.id !== oldTarget.id);
+          }
+        }
+      } else if (reverseQty < 0) {
+        addOrMergeLiveStock({
+          partNumber: tx.partNumber,
+          description: tx.description,
+          wdr: tx.wdr,
+          expireDate: tx.expireDate,
+          quantity: Math.abs(reverseQty),
+          location: tx.location
+        });
+      }
+
+      // Apply new transaction impact if not removing
+      if (!isRemoval) {
+        const forwardQty = newSign * effectiveNewQty;
+        if (forwardQty > 0) {
+          addOrMergeLiveStock({
+            partNumber: newPart,
+            description: tx.description,
+            wdr: newWdr,
+            expireDate: newExpire,
+            quantity: forwardQty,
+            location: newLoc
+          });
+        } else if (forwardQty < 0) {
+          const newTarget = appState.liveStock.find(s =>
+            s.partNumber.toUpperCase() === newPart.toUpperCase() &&
+            s.wdr.toUpperCase() === newWdr.toUpperCase() &&
+            s.expireDate === newExpire &&
+            s.location.toUpperCase() === newLoc.toUpperCase()
+          );
+          if (newTarget) {
+            newTarget.quantity = Math.max(0, newTarget.quantity - Math.abs(forwardQty));
+            if (newTarget.quantity === 0) {
+              appState.liveStock = appState.liveStock.filter(s => s.id !== newTarget.id);
+            }
+          }
+        }
+      }
+    }
+
+    function submitEditReportForm(e) {
+      e.preventDefault();
+      const txId = document.getElementById('rep-edit-id').value;
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx) return;
+
+      const partNumber = document.getElementById('rep-edit-part').value.trim().toUpperCase();
+      const wdr = document.getElementById('rep-edit-wdr').value.trim().toUpperCase();
+      const description = document.getElementById('rep-edit-desc').value.trim();
+      const expireDate = document.getElementById('rep-edit-expire').value;
+      const quantity = parseInt(document.getElementById('rep-edit-qty').value, 10);
+      const location = document.getElementById('rep-edit-loc').value.trim().toUpperCase();
+
+      if (!partNumber || !wdr || !description || !expireDate || !quantity || quantity <= 0 || !location) return;
+
+      openConfirmModal({
+        title: 'Confirm Report Edit',
+        headerColor: 'bg-indigo-600',
+        message: 'Update transaction record and adjust Live Stock?',
+        details: [
+          ['Type', tx.type],
+          ['Part No', partNumber],
+          ['WDR', wdr],
+          ['Expire Date', expireDate],
+          ['Quantity', quantity],
+          ['Location', location]
+        ],
+        onConfirm: () => {
+          if (!appState.locations.includes(location)) {
+            appState.locations.push(location);
+            appState.locations.sort();
+          }
+
+          applyStockAdjustmentForTransaction(tx, partNumber, wdr, expireDate, location, quantity, false);
+
+          tx.partNumber = partNumber;
+          tx.wdr = wdr;
+          tx.description = description;
+          tx.expireDate = expireDate;
+          tx.quantity = quantity;
+          tx.location = location;
+
+          saveState();
+          closeEditReportModal();
+          renderAdminReports();
+          showToast('Report updated');
+        }
+      });
+    }
+
+    function promptRemoveReportRecord(txId) {
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx) return;
+
+      openConfirmModal({
+        title: 'Remove Transaction Record',
+        headerColor: 'bg-rose-600',
+        message: 'Remove this transaction record and reverse its Live Stock effect?',
+        details: [
+          ['Type', tx.type],
+          ['Part No', tx.partNumber],
+          ['WDR', tx.wdr],
+          ['Quantity', tx.quantity],
+          ['Location', tx.location],
+          ['User ID', tx.userId]
+        ],
+        onConfirm: () => {
+          applyStockAdjustmentForTransaction(tx, tx.partNumber, tx.wdr, tx.expireDate, tx.location, tx.quantity, true);
+          appState.transactions = appState.transactions.filter(t => t.id !== txId);
+          saveState();
+          renderAdminReports();
+          showToast('Transaction removed');
+        }
+      });
+    }
+
+    // Admin Live Stock CSV & Edit/Remove
+    function handleLiveStockFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        parseAndImportLiveStockCSV(ev.target.result);
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function processPastedLiveStockCSV() {
+      const text = document.getElementById('paste-livestock-csv').value;
+      if (!text.trim()) return;
+      parseAndImportLiveStockCSV(text);
+    }
+
+    function parseAndImportLiveStockCSV(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedLines = [];
+
+      lines.forEach((line) => {
+        const cols = line.split(',').map(c => c.trim());
+        if (cols.length >= 6) {
+          const [location, partNumber, description, wdr, expireDate, qtyStr] = cols;
+          const quantity = parseInt(qtyStr, 10);
+          if (location && partNumber && description && wdr && expireDate && !isNaN(quantity) && quantity > 0) {
+            parsedLines.push({
+              location: location.toUpperCase(),
+              partNumber: partNumber.toUpperCase(),
+              description,
+              wdr: wdr.toUpperCase(),
+              expireDate,
+              quantity
+            });
+          }
+        }
+      });
+
+      if (parsedLines.length === 0) {
+        showToast('Invalid Live Stock CSV format', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Live Stock CSV',
+        headerColor: 'bg-indigo-600',
+        message: 'Import these rows into Live Stock?',
+        details: [
+          ['Rows', parsedLines.length],
+          ['Total Qty', parsedLines.reduce((a, b) => a + b.quantity, 0)]
+        ],
+        onConfirm: () => {
+          parsedLines.forEach(row => {
+            if (!appState.locations.includes(row.location)) {
+              appState.locations.push(row.location);
+              appState.locations.sort();
+            }
+            addOrMergeLiveStock(row);
+            logTransaction({
+              ...row,
+              type: 'INBOUND',
+              userId: currentSession ? currentSession.userId : 'admin'
+            });
+          });
+          document.getElementById('paste-livestock-csv').value = '';
+          saveState();
+          renderAdminStockTable();
+          showToast(`Imported ${parsedLines.length} stock rows`);
+        }
+      });
+    }
+
+    function renderAdminStockTable() {
+      const q = document.getElementById('admin-stock-search').value.trim().toLowerCase();
+      const filtered = appState.liveStock.filter(s =>
+        q === '' ||
+        s.location.toLowerCase().includes(q) ||
+        s.partNumber.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        s.wdr.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('admin-stock-tbody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">No live stock items</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => `
+        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+          <td class="py-2.5 px-3 font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(s.location)}</td>
+          <td class="py-2.5 px-3 font-bold">${escapeHtml(s.partNumber)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(s.description)}</td>
+          <td class="py-2.5 px-3 font-semibold">${escapeHtml(s.wdr)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(s.expireDate)}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400">${s.quantity}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button type="button" onclick="openAdminEditStock('${escapeHtml(s.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold mr-1">Edit</button>
+            <button type="button" onclick="promptAdminDeleteStock('${escapeHtml(s.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAdminEditStock(stockId) {
+      const item = appState.liveStock.find(s => s.id === stockId);
+      if (!item) return;
+
+      document.getElementById('entry-edit-id').value = item.id;
+      document.getElementById('stock-entry-modal-title').textContent = 'Edit Live Stock';
+      document.getElementById('quick-pick-wrapper').classList.add('hidden');
+
+      document.getElementById('entry-part-no').value = item.partNumber;
+      document.getElementById('entry-desc').value = item.description;
+      document.getElementById('entry-wdr').value = item.wdr;
+      document.getElementById('entry-expire').value = item.expireDate;
+      document.getElementById('entry-qty').value = item.quantity;
+      document.getElementById('entry-location').value = item.location;
+
+      document.getElementById('stock-entry-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function promptAdminDeleteStock(stockId) {
+      const item = appState.liveStock.find(s => s.id === stockId);
+      if (!item) return;
+
+      openConfirmModal({
+        title: 'Remove Live Stock',
+        headerColor: 'bg-rose-600',
+        message: 'Remove this stock entry?',
+        details: [
+          ['Location', item.location],
+          ['Part No', item.partNumber],
+          ['WDR', item.wdr],
+          ['Quantity', item.quantity]
+        ],
+        onConfirm: () => {
+          appState.liveStock = appState.liveStock.filter(s => s.id !== stockId);
+          saveState();
+          renderAdminStockTable();
+          showToast('Stock item removed');
+        }
+      });
+    }
+
+    // Users & Admin Password
+    function renderAdminUsersView() {
+      const container = document.getElementById('admin-users-list');
+      if (appState.users.length === 0) {
+        container.innerHTML = `<div class="py-4 text-center text-xs text-slate-400">No users created</div>`;
+        return;
+      }
+      container.innerHTML = appState.users.map(u => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-xs block">${escapeHtml(u.fullName)}</span>
+            <span class="text-[11px] text-slate-400">User ID: <strong>${escapeHtml(u.username)}</strong> • Password: ${escapeHtml(u.password)}</span>
+          </div>
+          <button type="button" onclick="promptDeleteUser('${escapeHtml(u.username)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold">
+            Remove
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function handleCreateUser(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('new-user-fullname').value.trim();
+      const username = document.getElementById('new-user-username').value.trim();
+      const password = document.getElementById('new-user-password').value.trim();
+
+      if (!fullName || !username || !password) return;
+      if (
+        (appState.adminAccount && username.toLowerCase() === appState.adminAccount.username.toLowerCase()) ||
+        appState.users.some(u => u.username.toLowerCase() === username.toLowerCase())
+      ) {
+        showToast('User ID already exists', 'error');
+        return;
+      }
+
+      openConfirmModal({
+        title: 'Confirm Create User',
+        headerColor: 'bg-indigo-600',
+        message: 'Create this user account?',
+        details: [
+          ['Full Name', fullName],
+          ['User ID', username]
+        ],
+        onConfirm: () => {
+          appState.users.push({ username, password, fullName });
+          saveState();
+          e.target.reset();
+          renderAdminUsersView();
+          showToast('User created');
+        }
+      });
+    }
+
+    function promptDeleteUser(username) {
+      openConfirmModal({
+        title: 'Remove User',
+        headerColor: 'bg-rose-600',
+        message: 'Delete this user account?',
+        details: [['User ID', username]],
+        onConfirm: () => {
+          appState.users = appState.users.filter(u => u.username !== username);
+          saveState();
+          renderAdminUsersView();
+          showToast('User removed');
+        }
+      });
+    }
+
+    function handleChangeAdminPassword(e) {
+      e.preventDefault();
+      const p1 = document.getElementById('admin-new-pass').value.trim();
+      const p2 = document.getElementById('admin-confirm-pass').value.trim();
+      if (!p1 || p1 !== p2) {
+        showToast('Passwords do not match', 'error');
+        return;
+      }
+      openConfirmModal({
+        title: 'Update Admin Password',
+        headerColor: 'bg-amber-600',
+        message: 'Change Admin password?',
+        details: [['Admin ID', appState.adminAccount ? appState.adminAccount.username : 'admin']],
+        onConfirm: () => {
+          if (appState.adminAccount) {
+            appState.adminAccount.password = p1;
+          }
+          appState.adminPassword = p1;
+          saveState();
+          e.target.reset();
+          showToast('Admin password updated');
+        }
+      });
+    }
+
+    // Reset Data Protected by Admin Password (or PIN "1234" if no admin account set yet)
+    function openResetPasswordModal() {
+      const hasAdminPass = Boolean(appState.adminAccount && appState.adminAccount.password);
+      document.getElementById('reset-pin-hint').textContent = hasAdminPass
+        ? 'Enter Admin password to continue.'
+        : 'No Admin account set yet. Enter PIN 1234 to continue.';
+      document.getElementById('reset-admin-password-input').value = '';
+      document.getElementById('reset-password-error').classList.add('hidden');
+      document.getElementById('reset-password-modal').classList.remove('hidden');
+    }
+
+    function closeResetPasswordModal() {
+      document.getElementById('reset-password-modal').classList.add('hidden');
+    }
+
+    function handleResetPasswordSubmit(e) {
+      e.preventDefault();
+      const entered = document.getElementById('reset-admin-password-input').value.trim();
+      const expected = (appState.adminAccount && appState.adminAccount.password)
+        ? appState.adminAccount.password
+        : (appState.adminPassword || '1234');
+
+      if (entered !== expected) {
+        document.getElementById('reset-password-error').classList.remove('hidden');
+        return;
+      }
+
+      closeResetPasswordModal();
+      openConfirmModal({
+        title: 'Confirm Reset Data',
+        headerColor: 'bg-rose-600',
+        message: 'Clear all locations, arrival items, live stock, and transaction history?',
+        details: [
+          ['Locations', appState.locations.length],
+          ['Arrival Lines', appState.arrivalTransit.length],
+          ['Live Stock Rows', appState.liveStock.length],
+          ['Transactions', appState.transactions.length]
+        ],
+        onConfirm: () => {
+          const preservedAdmin = appState.adminAccount;
+          const preservedUsers = appState.users;
+          const preservedPin = appState.adminPassword;
+          appState = getDefaultState();
+          appState.adminAccount = preservedAdmin;
+          appState.users = preservedUsers;
+          appState.adminPassword = preservedPin;
+          saveState();
+          if (currentSession && currentSession.role === 'admin') switchAdminTab(activeAdminTab);
+          else if (currentSession) switchUserTab(activeUserTab);
+          showToast('All operational data cleared');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. SHARED HELPERS, CONFIRMATION POPUP & TOASTS
+    // =========================================================================
+    function addOrMergeLiveStock({ partNumber, description, wdr, expireDate, quantity, location }) {
+      const existing = appState.liveStock.find(s =>
+        s.partNumber.toUpperCase() === partNumber.toUpperCase() &&
+        s.wdr.toUpperCase() === wdr.toUpperCase() &&
+        s.expireDate === expireDate &&
+        s.location.toUpperCase() === location.toUpperCase()
+      );
+
+      if (existing) {
+        existing.quantity += Number(quantity);
+      } else {
+        appState.liveStock.push({
+          id: `stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          partNumber: partNumber.toUpperCase(),
+          description,
+          wdr: wdr.toUpperCase(),
+          expireDate,
+          quantity: Number(quantity),
+          location: location.toUpperCase()
+        });
+      }
+    }
+
+    function logTransaction({ partNumber, description, wdr, expireDate, quantity, location, type, userId }) {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      appState.transactions.unshift({
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        partNumber,
+        description,
+        wdr,
+        expireDate,
+        quantity,
+        location,
+        type,
+        userId,
+        timestamp
+      });
+    }
+
+    function openConfirmModal({ title, headerColor = 'bg-indigo-600', message, details = [], onConfirm }) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-header').className = `px-4 py-3 ${headerColor} text-white font-bold text-sm`;
+      document.getElementById('confirm-modal-message').textContent = message;
+
+      const detailsBox = document.getElementById('confirm-modal-details');
+      if (details.length > 0) {
+        detailsBox.classList.remove('hidden');
+        detailsBox.innerHTML = details.map(([k, v]) => `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-500">${escapeHtml(k)}</span>
+            <span class="font-bold text-right">${escapeHtml(String(v))}</span>
+          </div>
+        `).join('');
+      } else {
+        detailsBox.classList.add('hidden');
+      }
+
+      pendingConfirmCallback = onConfirm;
+      const yesBtn = document.getElementById('confirm-modal-yes-btn');
+      yesBtn.className = `py-2.5 rounded-xl ${headerColor} text-white font-bold text-xs`;
+      yesBtn.onclick = () => {
+        const cb = pendingConfirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : 'bg-slate-900 dark:bg-slate-800';
+      toast.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center justify-center border border-white/10 animate-pop`;
+      toast.textContent = msg;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s';
+        setTimeout(() => toast.remove(), 200);
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    window.onload = () => {
+      initTheme();
+      selectLoginRole('admin');
+      setReportFilter('ALL');
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
